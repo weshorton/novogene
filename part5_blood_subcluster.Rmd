@@ -48,56 +48,45 @@ options(future.globals.maxSize= 891289600000)
 # baseDir_v <- "/Volumes/wrh_padlock3/projects/AP/novogene/"
 
 ### Exa run
-baseDir_v <- "/home/exacloud/gscratch/CoussensLab/transcriptomic/novogene"
+# baseDir_v <- "/home/exacloud/gscratch/CoussensLab/transcriptomic/novogene"
+
+### 'Galaxy' run
+baseDir_v <- "/mnt/rdscoussens/Aperio_Data/Amanda_Poissonnier/Transcriptomic/scRNAseq_RAW_DATA_Novogene_PyMT_PairedCD45T_B_2026/"
+
 dataDir_v <- file.path(baseDir_v, "aligned")
 rdsDir_v <- mkdir(baseDir_v, "rds")
+subDir_v <- file.path(rdsDir_v, "subProcessed")
 qcDir_v <- mkdir(baseDir_v, "QC")
 refDir_v <- file.path(baseDir_v, "ref")
 plotDir_v <- mkdir(baseDir_v, "plots/noSketch")
 
 ### Get files
 allFiles_v <- list.files(rdsDir_v, pattern = "from")
-tumorFiles_v <- grep("Tumor", allFiles_v, value = T)
 bloodFiles_v <- grep("Blood", allFiles_v, value = T)
 
 # Run Flags
-minPC_v <- T
+minPC_v <- F
 pcName_v <- ifelse(minPC_v, "minPC", "maxPC")
-```
-
-```{r}
-### only load this if already run the rest
-subDir_v <- file.path(rdsDir_v, "subProcessed")
-files_v <- list.files(subDir_v)
-
-all_lslsobj <- list("Tumor" = lapply(files_v, function(x) readRDS(file.path(subDir_v, x))))
-names(all_lslsobj$Tumor) <- gsub("fromTumor_|\\.rds", "", files_v)
 ```
 
 # Load
 
-Load samples
-
-```{r, eval = T}
-tictoc::tic()
-tumor_lsobj <- sapply(tumorFiles_v, function(x) readRDS(file.path(rdsDir_v, x)), simplify = F, USE.NAMES = T)
-names(tumor_lsobj) <- gsub("fromTumor_|\\.rds", "", names(tumor_lsobj))
-tictoc::toc()
-
-# tictoc::tic()
-# blood_lsobj <- sapply(bloodFiles_v, function(x) readRDS(file.path(rdsDir_v, x)), simplify = F, USE.NAMES = T)
-# names(blood_lsobj) <- gsub("fromBlood_|\\.rds", "", names(blood_lsobj))
-# tictoc::toc()
-```
-
 ```{r}
-# all_lslsobj <- list("Tumor" = tumor_lsobj, "Blood" = blood_lsobj)
-# rm(tumor_lsobj, blood_lsobj)
+### only load this if already run the rest
+tmpFiles_v <- list.files(subDir_v, pattern = "fromBlood*")
 
-all_lslsobj <- list("Tumor" = tumor_lsobj)
-rm(tumor_lsobj)
+if (length(tmpFiles_v)) {
+  all_lslsobj <- list("Blood" = lapply(files_v, function(x) readRDS(file.path(subDir_v, x))))
+  names(all_lslsobj$Tumor) <- gsub("fromBlood_|\\.rds", "", files_v)
+} else {
+  blood_lsobj <- sapply(bloodFiles_v, function(x) readRDS(file.path(rdsDir_v, x)), simplify = F, USE.NAMES = T)
+  names(blood_lsobj) <- gsub("fromBlood_|\\.rds", "", names(blood_lsobj))
+  all_lslsobj <- list("Tumor" = blood_lsobj)
+  rm(blood_lsobj)
+}
 invisible(gc())
 ```
+
 
 # Normalize 
 
@@ -142,7 +131,7 @@ for (i in 1:length(all_lslsobj)) {
 # Cluster QC
 
 ```{r}
-clusterQCDir_v <- mkdir(qcDir_v, "subClusterQCSweep_minPC")
+clusterQCDir_v <- mkdir(qcDir_v, "blood_subClusterQCSweep")
 
 for (i in 1:length(all_lslsobj)) {
   
@@ -175,7 +164,8 @@ for (i in 1:length(all_lslsobj)) {
 # res_lslsv <- list("Tumor" = list("lymphoid" = 0.3, "myeloid" = 0.3, "other" = 0.1),
 #                   "Blood" = list())
 
-res_lslsv <- list("Tumor" = list("lymphoid" = 0.3, "myeloid" = 0.3, "other" = 0.1))
+
+res_lslsv <- list("Blood" = list("lymphoid" = 0.3, "myeloid" = 0.4))
 ```
 
 # Cluster
