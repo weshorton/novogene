@@ -35,35 +35,34 @@ library(glmGamPoi)
 options(future.globals.maxSize= 891289600000)
 
 ### Local run
-baseDir_v <- "/Volumes/wrh_padlock3/projects/AP/novogene/"
+#baseDir_v <- "/Volumes/wrh_padlock3/projects/AP/novogene/"
 
 ### Exa run
 #baseDir_v <- "/home/exacloud/gscratch/CoussensLab/transcriptomic/novogene"
+
+### Galaxy run
+baseDir_v <- "/mnt/rdscoussens/Aperio_Data/Amanda_Poissonnier/Transcriptomic/scRNAseq_RAW_DATA_Novogene_PyMT_PairedCD45T_B_2026/"
+
 rdsDir_v <- mkdir(baseDir_v, "rds")
 refDir_v <- file.path(baseDir_v, "ref")
 plotDir_v <- mkdir(baseDir_v, "plots/noSketch")
 
-### Get files
-allFiles_v <- list.files(rdsDir_v, pattern = "from")
-tumorFiles_v <- grep("Tumor", allFiles_v, value = T)
-bloodFiles_v <- grep("Blood", allFiles_v, value = T)
 
 # Run Flags
 minPC_v <- F
 pcName_v <- ifelse(minPC_v, "minPC", "maxPC")
 
-source("/home/exacloud/gscratch/CoussensLab/transcriptomic/novogene/scripts/uCellGeneLists.R")
+source(file.path(baseDir_v, "scripts/novogene/ref/uCellGeneLists.R"))
 ```
 
 # Load
 
-```{r}
-### only load this if already run the rest
+```{r, eval = F}
 subDir_v <- file.path(rdsDir_v, "subProcessed")
-files_v <- list.files(subDir_v)
+files_v <- list.files(subDir_v, pattern = "fromBlood")
 
-all_lslsobj <- list("Tumor" = lapply(files_v, function(x) readRDS(file.path(subDir_v, x))))
-names(all_lslsobj$Tumor) <- gsub("fromTumor_|\\.rds", "", files_v)
+all_lslsobj <- list("Blood" = lapply(files_v, function(x) readRDS(file.path(subDir_v, x))))
+names(all_lslsobj$Blood) <- gsub("fromBlood_|\\.rds", "", files_v)
 ```
 
 # UCell Scores
@@ -71,14 +70,14 @@ names(all_lslsobj$Tumor) <- gsub("fromTumor_|\\.rds", "", files_v)
 ## Lymphoid
 
 ```{r}
-all_lslsobj$Tumor$lymphoid <- AddModuleScore_UCell(all_lslsobj$Tumor$lymphoid,
+all_lslsobj$Blood$lymphoid <- AddModuleScore_UCell(all_lslsobj$Blood$lymphoid,
                                                    features = uCellLymphoidMarkers_lsv)
 
 # grab the score columns (UCell appends "_UCell" to each set name)
 score_cols <- paste0(names(uCellLymphoidMarkers_lsv), "_UCell")
 
 # per-cluster mean scores
-lymphoidScores_dt <- as.data.table(all_lslsobj$Tumor$lymphoid@meta.data)[, c("seurat_clusters", score_cols), with = FALSE]
+lymphoidScores_dt <- as.data.table(all_lslsobj$Blood$lymphoid@meta.data)[, c("seurat_clusters", score_cols), with = FALSE]
 avgLymphoidScores_dt <- lymphoidScores_dt[, lapply(.SD, mean), by = seurat_clusters]
 setorder(avgLymphoidScores_dt, seurat_clusters)
 avgLymphoidScores_mat <- as.matrix(convertDFT(avgLymphoidScores_dt, col_v = "seurat_clusters"))
@@ -112,17 +111,17 @@ ggplot(lymphoidMelt_dt, aes(x = variable, y = value)) + geom_violin() +
   facet_wrap(~seurat_clusters, scales = "free", ncol= 1)
 ```
 
-Myeloid Lymphoid
+## Myeloid
 
 ```{r}
-all_lslsobj$Tumor$myeloid <- AddModuleScore_UCell(all_lslsobj$Tumor$myeloid,
+all_lslsobj$Blood$myeloid <- AddModuleScore_UCell(all_lslsobj$Blood$myeloid,
                                                    features = uCellMyeloidMarkers_lsv)
 
 # grab the score columns (UCell appends "_UCell" to each set name)
 score_cols <- paste0(names(uCellMyeloidMarkers_lsv), "_UCell")
 
 # per-cluster mean scores
-myeloidScores_dt <- as.data.table(all_lslsobj$Tumor$myeloid@meta.data)[, c("seurat_clusters", score_cols), with = FALSE]
+myeloidScores_dt <- as.data.table(all_lslsobj$Blood$myeloid@meta.data)[, c("seurat_clusters", score_cols), with = FALSE]
 avgMyeloidScores_dt <- myeloidScores_dt[, lapply(.SD, mean), by = seurat_clusters]
 setorder(avgMyeloidScores_dt, seurat_clusters)
 avgMyeloidScores_mat <- as.matrix(convertDFT(avgMyeloidScores_dt, col_v = "seurat_clusters"))
@@ -157,12 +156,12 @@ ggplot(myeloidMelt_dt, aes(x = variable, y = value)) + geom_violin() + facet_wra
 ## Lymphoid
 
 ```{r}
-lymphoidFeatDir_v <- mkdir(plotDir_v, "tumorLymphoidFeatures")
+lymphoidFeatDir_v <- mkdir(plotDir_v, "BloodLymphoidFeatures")
 for (i in 1:length(uniqueLymphoidMarkers_lsv)) {
   
   currPopName_v <- names(uniqueLymphoidMarkers_lsv)[i]
   currGenes_v <- uniqueLymphoidMarkers_lsv[[currPopName_v]]
-  currGenes_v <- intersect(currGenes_v, rownames(all_lslsobj$Tumor$lymphoid))
+  currGenes_v <- intersect(currGenes_v, rownames(all_lslsobj$Blood$lymphoid))
   
   if (length(currGenes_v) < 5) {
     currH_v <- 12; currW_v <- 12
@@ -171,7 +170,7 @@ for (i in 1:length(uniqueLymphoidMarkers_lsv)) {
   }
   
   currFeat_lsgg <- lapply(currGenes_v, function(x) {
-    y <- FeaturePlot(all_lslsobj$Tumor$lymphoid, features = x) + theme(plot.title = element_text(size = 16))
+    y <- FeaturePlot(all_lslsobj$Blood$lymphoid, features = x) + theme(plot.title = element_text(size = 16))
     return(y)})
   currFeat_gg <- ggpubr::ggarrange(plotlist = currFeat_lsgg)
   currFeat_gg <- ggpubr::annotate_figure(currFeat_gg, top = text_grob(label = currPopName_v, size = 16))
@@ -185,12 +184,12 @@ for (i in 1:length(uniqueLymphoidMarkers_lsv)) {
 ## Myeloid
 
 ```{r}
-myeloidFeatDir_v <- mkdir(plotDir_v, "tumorMyeloidFeatures")
+myeloidFeatDir_v <- mkdir(plotDir_v, "BloodMyeloidFeatures")
 for (i in 1:length(uniqueMyeloidMarkers_lsv)) {
   
   currPopName_v <- names(uniqueMyeloidMarkers_lsv)[i]
   currGenes_v <- uniqueMyeloidMarkers_lsv[[currPopName_v]]
-  currGenes_v <- intersect(currGenes_v, rownames(all_lslsobj$Tumor$myeloid))
+  currGenes_v <- intersect(currGenes_v, rownames(all_lslsobj$Blood$myeloid))
   
   if (length(currGenes_v) == 1) {
     currH_v <- 6; currW_v <- 6
@@ -205,7 +204,7 @@ for (i in 1:length(uniqueMyeloidMarkers_lsv)) {
   }
   
   currFeat_lsgg <- lapply(currGenes_v, function(x) {
-    y <- FeaturePlot(all_lslsobj$Tumor$myeloid, features = x) + theme(plot.title = element_text(size = 16))
+    y <- FeaturePlot(all_lslsobj$Blood$myeloid, features = x) + theme(plot.title = element_text(size = 16))
     return(y)})
   currFeat_gg <- ggpubr::ggarrange(plotlist = currFeat_lsgg)
   currFeat_gg <- ggpubr::annotate_figure(currFeat_gg, top = text_grob(label = currPopName_v, size = 16))
@@ -254,7 +253,7 @@ customFeats_lslsv <- list("lymphoid" = list("Major" = c("Cd3d", "Cd3e", "Cd3g", 
 for (i in 1:length(customFeats_lslsv)) {
   
   currPop_v <- names(customFeats_lslsv)[i]
-  currObj <- all_lslsobj$Tumor[[currPop_v]]
+  currObj <- all_lslsobj$Blood[[currPop_v]]
   currList_lsv <- customFeats_lslsv[[currPop_v]]
   
   for (j in 1:length(currList_lsv)) {
