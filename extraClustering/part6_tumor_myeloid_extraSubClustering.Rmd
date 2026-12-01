@@ -1,0 +1,67 @@
+---
+title: "Novogene Analysis"
+subtitle: "Subcluster"
+date: " Last updated on `r format(Sys.time(), '%B %d, %Y')`"
+author: "Wes Horton"
+output:
+  html_document:
+    toc: true
+    toc_float: 
+      collapsed: false
+      smooth_scroll: false
+    toc_depth: 3
+    number_sections: true
+---
+
+# Summary
+
+HAVEN'T CHANGED THIS AT ALL, JUST COPIED PART 5 (OR 6?)
+
+Need to make feature plots for the different markers. Potentially subcluster the subclusters?
+
+
+```{r load_libraries, echo=FALSE, message = FALSE, warning = FALSE}
+library(Seurat)
+library(Matrix)
+library(wrh.rUtils)
+library(wrh.scRNA)
+library(SingleR)
+library(UCell)
+library(kableExtra)
+library(ggplot2)
+library(ggpubr)
+library(data.table)
+library(glmGamPoi)
+options(future.globals.maxSize= 891289600000)
+
+### Local run
+#baseDir_v <- "/Volumes/wrh_padlock3/projects/AP/novogene/"
+
+### Exa run
+#baseDir_v <- "/home/exacloud/gscratch/CoussensLab/transcriptomic/novogene"
+
+### Galaxy run
+baseDir_v <- "/mnt/rdscoussens/Aperio_Data/Amanda_Poissonnier/Transcriptomic/scRNAseq_RAW_DATA_Novogene_PyMT_PairedCD45T_B_2026/"
+
+rdsDir_v <- mkdir(baseDir_v, "rds")
+refDir_v <- file.path(baseDir_v, "ref")
+plotDir_v <- mkdir(baseDir_v, "plots/noSketch")
+```
+
+# Load
+
+```{r, eval = F}
+tumorMyeloid_obj <- readRDS(file.path(rdsDir_v, "subProcessed/fromTumor_myeloid_UCell.rds"))
+```
+
+# Write out
+
+```{r}
+newRdsDir_v <- mkdir(rdsDir_v, "extraClustering")
+saveRDS(tumorMyeloid_obj, file = file.path(newRdsDir_v, "fromTumor_myeloid_newPops.rds"))
+```
+
+
+```{r}
+sessionInfo()
+```
